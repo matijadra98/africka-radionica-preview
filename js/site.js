@@ -120,6 +120,19 @@
         return '<a href="kategorija.html?k=' + k + '"' + (k === cur ? ' class="on" aria-current="page"' : '') + '>' + n + '</a>';
       }).join('');
     } else { chips.hidden = true; }
+    // Sve haljine / Sve pantalone: prvo slike vrsta (klik vodi na tu vrstu), proizvodi ispod
+    var VRSTE = {
+      haljine: [['haljine-pamucne', 'Pamučne', 'haljina-lea-mystique'], ['haljine-lanene', 'Lanene', 'p/264612'], ['haljine-svilene', 'Svilene', 'p/216146']],
+      pantalone: [['pantalone-lanene', 'Lanene', 'palazzo-indigo'], ['pantalone-pamucne', 'Pamučne', 'p/198574'], ['pantalone-svilene', 'Svilene', 'p/204121']]
+    };
+    if (VRSTE[cur]) {
+      var vr = document.getElementById('k-vrste');
+      vr.innerHTML = VRSTE[cur].map(function (v) {
+        return '<a class="ctile" href="kategorija.html?k=' + v[0] + '"><img src="slike/' + v[2] + '.webp" alt="" loading="lazy"><span>' + v[1] + '</span></a>';
+      }).join('');
+      vr.hidden = false;
+      chips.hidden = true;
+    }
 
     var num = function (c) { return parseFloat(String(c).replace(/\./g, '').replace(',', '.')); };
     var DOST = [['stanje', 'Na stanju, isporuka 2–3 dana'], ['porudzbina', 'Po porudžbini, oko 3 nedelje']];
