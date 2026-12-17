@@ -601,3 +601,21 @@ dialog.tab-dlg::backdrop{background:rgba(18,14,10,.55)}
 @media (max-width:780px){.vrste{gap:8px}.vrste .ctile span{font-size:1.05rem;left:10px;bottom:10px}}
 .chips[hidden]{display:none}
 @media (min-width:781px){.vrste .ctile{aspect-ratio:1/1}}
+
+/* Izbor dezena na proizvodima po porudžbini (17.12.2026) */
+.dez .leg-row b{font-weight:500;color:var(--muted);text-align:right}
+.dez-tabs{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 14px;border-bottom:1px solid var(--line)}
+.dez-tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 0;font:500 1rem var(--sans);color:var(--muted);cursor:pointer}
+.dez-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ebony)}
+.dez-vr{margin:2px 0 12px;color:var(--muted)}
+.dez-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;max-height:372px;overflow-y:auto;padding:3px 3px 3px 0}
+.dez-grid[hidden]{display:none}
+.dez-grid label{position:relative;cursor:pointer;display:block}
+.dez-grid input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.dez-grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border:1px solid var(--line);transition:outline-color .2s}
+.dez-grid span{display:block;font-size:.85rem;line-height:1.25;margin-top:5px;color:var(--text);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dez-grid input:checked ~ img{outline:2px solid var(--ebony);outline-offset:2px}
+.dez-grid input:checked ~ span{color:var(--ink);font-weight:600}
+.dez-grid input:focus-visible ~ img{outline:2px solid var(--terra);outline-offset:2px}
+@media (max-width:780px){.dez-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:none}}
+.dez{min-width:0;max-width:100%}

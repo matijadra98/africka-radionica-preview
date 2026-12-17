@@ -262,7 +262,32 @@
           return '<label><input type="radio" name="' + (gi ? 'atr' + gi : 'vel') + '" value="' + esc(v) + '"><span>' + esc(v) + '</span></label>';
         }).join('') + '</div></fieldset>';
       });
+      // Po porudžbini: kupac bira dezen ovde (raspoloživi dezeni sa stranice Tkanine), po vrsti tkanine modela
+      if (P.d === 'porudzbina' && window.DEZENI) {
+        var VRSTA = { ankara: 'Afrički pamuk', batik: 'Batik', pamuk: 'Češljani i tanki pamuk', lan: 'Lan', svila: 'Svila', viskoza: 'Viskoza' };
+        var MAT = { 'haljine-pamucne': ['ankara', 'batik', 'pamuk'], 'pantalone-pamucne': ['ankara', 'batik', 'pamuk'], suknje: ['ankara', 'batik', 'pamuk'],
+          'haljine-lanene': ['lan'], 'pantalone-lanene': ['lan'], kombinezoni: ['lan'], 'haljine-svilene': ['svila', 'viskoza'], 'pantalone-svilene': ['svila', 'viskoza'] };
+        var gr = MAT[P.k[0]] || ['ankara', 'batik', 'pamuk', 'lan', 'svila', 'viskoza'];
+        html += '<fieldset class="dez"><legend class="leg-row"><span>Dezen</span><b class="dez-iz" id="dez-iz">nije izabran</b></legend>' +
+          (gr.length > 1 ? '<div class="dez-tabs" role="tablist">' + gr.map(function (g, i) { return '<button type="button" role="tab" data-g="' + g + '" aria-selected="' + (i ? 'false' : 'true') + '">' + VRSTA[g] + '</button>'; }).join('') + '</div>' : '<p class="dez-vr">' + VRSTA[gr[0]] + '</p>') +
+          gr.map(function (g, i) {
+            return '<div class="dez-grid" data-g="' + g + '"' + (i ? ' hidden' : '') + '>' + window.DEZENI.filter(function (z) { return z.g === g; }).map(function (z) {
+              var zn = esc(z.n.charAt(0).toUpperCase() + z.n.slice(1));
+              return '<label title="' + zn + '"><input type="radio" name="dezen" value="' + zn + '"><img src="slike/dezeni/' + z.id + '.webp" alt="" loading="lazy"><span>' + zn + '</span></label>';
+            }).join('') + '</div>';
+          }).join('') + '</fieldset>';
+        var ghost = pdp.querySelector('.pdp-actions .btn-ghost'); if (ghost) ghost.remove();
+      }
       fs.outerHTML = html;
+      var dz = pdp.querySelector('.dez');
+      if (dz) {
+        dz.addEventListener('click', function (e) {
+          var t = e.target.closest('.dez-tabs button'); if (!t) return;
+          Array.prototype.forEach.call(dz.querySelectorAll('.dez-tabs button'), function (b) { b.setAttribute('aria-selected', String(b === t)); });
+          Array.prototype.forEach.call(dz.querySelectorAll('.dez-grid'), function (g) { g.hidden = g.dataset.g !== t.dataset.g; });
+        });
+        dz.addEventListener('change', function (e) { if (e.target.name === 'dezen') document.getElementById('dez-iz').textContent = e.target.value; });
+      }
       var op = pdp.querySelector('.acc details p');
       if (P.o) op.textContent = P.o;
       document.title = P.n + ' | Afrička Radionica';
