@@ -273,7 +273,7 @@
           gr.map(function (g, i) {
             return '<div class="dez-grid" data-g="' + g + '"' + (i ? ' hidden' : '') + '>' + window.DEZENI.filter(function (z) { return z.g === g; }).map(function (z) {
               var zn = esc(z.n.charAt(0).toUpperCase() + z.n.slice(1));
-              return '<label title="' + zn + '"><input type="radio" name="dezen" value="' + zn + '"><img src="slike/dezeni/' + z.id + '.webp" alt="" loading="lazy"><span>' + zn + '</span></label>';
+              return '<label title="' + zn + '"><input type="radio" name="dezen" value="' + zn + '" data-id="' + z.id + '"><img src="slike/dezeni/' + z.id + '.webp" alt="" loading="lazy"><span>' + zn + '</span></label>';
             }).join('') + '</div>';
           }).join('') + '</fieldset>';
         var ghost = pdp.querySelector('.pdp-actions .btn-ghost'); if (ghost) ghost.remove();
@@ -286,7 +286,23 @@
           Array.prototype.forEach.call(dz.querySelectorAll('.dez-tabs button'), function (b) { b.setAttribute('aria-selected', String(b === t)); });
           Array.prototype.forEach.call(dz.querySelectorAll('.dez-grid'), function (g) { g.hidden = g.dataset.g !== t.dataset.g; });
         });
-        dz.addEventListener('change', function (e) { if (e.target.name === 'dezen') document.getElementById('dez-iz').textContent = e.target.value; });
+        // Renderi: model u izabranom dezenu (zasad Haljina na preklop i Glorija)
+        var REND = { '196492': 1, '203919': 1 };
+        var glavna = pdp.querySelector('.pdp-img img'), orig = glavna.getAttribute('src');
+        var rn = document.createElement('p'); rn.className = 'rend-note'; rn.hidden = true;
+        var pim = pdp.querySelector('.pdp-img'), wrap = document.createElement('div');
+        pim.parentNode.insertBefore(wrap, pim); wrap.appendChild(pim); wrap.appendChild(rn);
+        rn.addEventListener('click', function (e) { if (e.target.closest('button')) { glavna.src = orig; rn.hidden = true; } });
+        dz.addEventListener('change', function (e) {
+          if (e.target.name !== 'dezen') return;
+          document.getElementById('dez-iz').textContent = e.target.value;
+          if (REND[pid]) {
+            glavna.src = 'slike/render/' + pid + '/' + e.target.dataset.id + '.webp';
+            rn.innerHTML = 'Približan prikaz u dezenu ' + esc(e.target.value) + '. <button type="button">Originalna fotografija</button>';
+            rn.hidden = false;
+            if (window.innerWidth < 781) pdp.querySelector('.pdp-img').scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+          }
+        });
       }
       var op = pdp.querySelector('.acc details p');
       if (P.o) op.textContent = P.o;
