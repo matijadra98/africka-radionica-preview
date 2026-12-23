@@ -20,9 +20,9 @@
 <link rel="preload" href="fontovi/tenor.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fontovi/switzer.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="css/site.css?v=b97ce377">
-<script src="js/katalog.js?v=b97ce377" defer blocking="render"></script>
-<script src="js/site.js?v=b97ce377" defer blocking="render"></script>
+<link rel="stylesheet" href="css/site.css?v=eed820c7">
+<script src="js/katalog.js?v=eed820c7" defer blocking="render"></script>
+<script src="js/site.js?v=eed820c7" defer blocking="render"></script>
 </head>
 <body class="">
 <a class="skip" href="#main">Preskoči na sadržaj</a>
@@ -80,18 +80,17 @@
 <section class="phead">
   <div class="narrow">
     <h1>Korpa</h1>
-    <p>Za poručivanje vam ne treba nalog ni lozinka. Upišite podatke za dostavu i email, jer vam sve informacije o porudžbini šaljemo emailom.</p>
+    <p id="c-uvod">Za poručivanje vam ne treba nalog ni lozinka. Upišite podatke za dostavu i email, jer vam sve informacije o porudžbini šaljemo emailom.</p>
   </div>
 </section>
 
 <section class="sec-s" style="padding-top:0">
   <div class="wrap cart">
     <div>
-      <h2 style="margin-bottom:8px">Vaša porudžbina</h2>
+      <h2 id="c-naslov" style="margin-bottom:8px">Vaša porudžbina</h2>
       <ul class="cart-items" id="c-items"></ul>
-      <p class="tbc" id="c-primer" hidden>Korpa je bila prazna, pa je prikazan primer. Proizvod dodajete dugmetom „Dodaj u korpu“ na stranici proizvoda.</p>
       <div class="cart-sum" id="c-sum"></div>
-      <p class="empty" id="c-prazno" hidden>Korpa je prazna. <a href="kategorija.html">Pogledajte proizvode</a></p>
+      <div class="prazna" id="c-prazno" hidden><p>U korpi još nema ničega.</p><p><a class="btn" href="kategorija.html?k=haljine">Pogledajte haljine</a> <a class="btn btn-ghost" href="kategorija.html?k=poslednji-komadi">Poslednji komadi</a></p></div>
     </div>
 
     <form id="c-form" class="form" novalidate>
@@ -144,7 +143,6 @@
       </div>
       <div id="c-status" class="status f-wide" role="status" tabindex="-1" hidden></div>
       <div class="f-wide"><button class="btn" type="submit" style="width:100%">Poruči</button></div>
-      <p class="f-wide tbc">Pregled: porudžbina se ne šalje. Na pravom sajtu je Odoo korpa: bez naloga (kao sada), email obavezan, pouzeće samo kad je sve na stanju sa isporukom 2–3 dana, inače uplata na račun unapred.</p>
     </form>
   </div>
 </section>

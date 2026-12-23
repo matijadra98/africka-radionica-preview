@@ -41,12 +41,21 @@
 
   var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
   var SLABE = ['196492', '203720', '198115', '266524', '204817', '197263', '205077', '197295', '174770', '198185'];
-  // Kartica proizvoda: druga fotografija na prelaz mišem
-  function card(p, cls) {
+  // Isečeni proizvodi na belom: blago toniraju u boju podloge da im se vide ivice
+  var BELE = ['198353', '211753', '267170', '267178', '89240', '197234', '198617', '198610', '266380'];
+  // Koje vrste tkanina idu uz koji model po porudžbini
+  var MAT = { 'haljine-pamucne': ['ankara', 'batik', 'pamuk'], 'pantalone-pamucne': ['ankara', 'batik', 'pamuk'], suknje: ['ankara', 'batik', 'pamuk'],
+    'haljine-lanene': ['lan'], 'pantalone-lanene': ['lan'], kombinezoni: ['lan'], 'haljine-svilene': ['svila', 'viskoza'], 'pantalone-svilene': ['svila', 'viskoza'] };
+  var vrsteZa = function (p) { return MAT[p.k[0]] || ['ankara', 'batik', 'pamuk', 'lan', 'svila', 'viskoza']; };
+  var velika = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+  var dezen = function (id) { return (window.DEZENI || []).filter(function (z) { return String(z.id) === String(id); })[0]; };
+  var malo = function (id) { return (window.DEZ_MALI || []).indexOf(+id) > -1; };
+  // Kartica proizvoda: druga fotografija na prelaz mišem; dz = dezen koji je kupac već izabrao
+  function card(p, cls, dz) {
     var id = p.s.replace('p/', ''), g = (window.GAL || {})[id];
-    return '<a class="prod' + (cls || '') + '" href="proizvod.html?p=' + id + '"><div class="ph"><img src="slike/' + p.s + '.webp" alt="' + esc(p.n) + '" loading="lazy">' +
-      (g ? '<img src="slike/g/' + id + '-1.webp" alt="" loading="lazy">' : '') +
-      (p.z ? '<em>' + p.z + '</em>' : p.d === 'porudzbina' ? '<em>Po porudžbini</em>' : '') + '</div><h3>' + esc(p.n) + '</h3><p>' + (p.c ? p.c + ' din.' : 'Cena na upit') + '</p></a>';
+    return '<a class="prod' + (cls || '') + '" href="proizvod.html?p=' + id + (dz ? '&dezen=' + dz.id : '') + '"><div class="ph' + (BELE.indexOf(id) > -1 ? ' b' : '') + (id === '198115' ? ' crtez' : '') + '"><img src="slike/' + p.s + '.webp" alt="' + esc(p.n) + '" loading="lazy">' +
+      (g ? '<img class="dr" src="slike/g/' + id + '-1.webp" alt="" loading="lazy">' : '') +
+      (p.z ? '<em>' + p.z + '</em>' : p.d === 'porudzbina' && !dz ? '<em>Po porudžbini</em>' : '') + (dz ? '<span class="dzk"><img src="slike/dezeni/' + dz.id + '.webp" alt=""></span>' : '') + '</div><h3>' + esc(p.n) + '</h3><p>' + (p.c ? p.c + ' din.' : 'Cena na upit') + '</p></a>';
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-proizvodi]'), function (g) {
     if (!window.PROIZVODI) return;
@@ -68,6 +77,7 @@
       var b = e.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
       Array.prototype.forEach.call(tkr.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       document.getElementById('tk-n').textContent = b.getAttribute('aria-label');
+      document.getElementById('tk-a').href = 'kategorija.html?dezen=' + b.dataset.id;
       var im = new Image(), moj = ++red; im.alt = '';
       im.onload = function () {
         if (moj !== red) return;
@@ -143,6 +153,15 @@
       document.querySelector('#k-crumbs span').textContent = q ? 'Pretraga' : 'Svi proizvodi';
       if (q) { document.getElementById('k-opis').textContent = base.length ? 'Pronađeno: ' + base.length + '. Ako ne vidite ono što tražite, pišite nam preko kontakt stranice.' : 'Nismo našli proizvod za „' + q + '“. Probajte drugu reč, npr. haljina, suknja ili japanke.'; document.title = 'Pretraga | Afrička Radionica'; }
     }
+    // Sa početne: kupac je izabrao dezen, prikazujemo modele koji se od te tkanine šiju
+    var dzk = !kat && !q && dezen(params.get('dezen'));
+    if (dzk) {
+      base = window.PROIZVODI.filter(function (p) { return p.d === 'porudzbina' && vrsteZa(p).indexOf(dzk.g) > -1; });
+      document.getElementById('k-naslov').textContent = 'Modeli u dezenu ' + velika(dzk.n);
+      document.querySelector('#k-crumbs span').textContent = 'Po porudžbini';
+      document.getElementById('k-opis').textContent = 'Ovi modeli mogu da se šiju u tkanini koju ste izabrali. Kada otvorite model, dezen je već obeležen.';
+      document.title = 'Modeli u dezenu ' + velika(dzk.n) + ' | Afrička Radionica';
+    }
     var chips = document.getElementById('k-chips');
     var grp = (kat && /^haljine/.test(kat.k)) ? ['haljine-pamucne', 'haljine-lanene', 'haljine-svilene']
             : (kat && /^pantalone/.test(kat.k)) ? ['pantalone-lanene', 'pantalone-pamucne', 'pantalone-svilene'] : null;
@@ -168,8 +187,9 @@
       chips.hidden = true;
     }
 
-    // Preporučeni redosled: jasne fotografije modela napred, skice i crno-beli filteri na kraj
-    base.sort(function (a, b) { return (SLABE.indexOf(a.s.slice(2)) > -1) - (SLABE.indexOf(b.s.slice(2)) > -1); });
+    // Preporučeni redosled: fotografije u prostoru, pa one na belom, pa skice i filteri na kraj
+    var red = function (p) { var i = p.s.slice(2); return SLABE.indexOf(i) > -1 ? 2 : BELE.indexOf(i) > -1 ? 1 : 0; };
+    base.sort(function (a, b) { return red(a) - red(b); });
     var num = function (c) { return parseFloat(String(c).replace(/\./g, '').replace(',', '.')); };
     var DOST = [['stanje', 'Na stanju, isporuka 2–3 dana'], ['porudzbina', 'Po porudžbini, oko 3 nedelje']];
     var ATR = window.ATR || [];
@@ -200,6 +220,9 @@
       groups['a' + i] = x.v.map(function (v) { return [v, v, function (p) { return !!(p.a && p.a[x.g] && p.a[x.g].indexOf(v) > -1); }]; });
       lists['a' + i] = i === pv ? velBox.querySelector('.fg-list') : atrBox.querySelector('[data-name="a' + i + '"]');
     });
+    // Dostupnost: bez opcija koje nemaju nijedan proizvod
+    groups.d = groups.d.filter(function (o) { return base.some(o[2]); });
+    if (groups.d.length < 2) lists.d.closest('fieldset').hidden = true;
     // Atributi: samo vrednosti koje proizvodi u ovoj kategoriji imaju (kao Odoo); grupa bez vrednosti se ne prikazuje
     Object.keys(groups).forEach(function (g) {
       if (g.charAt(0) !== 'a') return;
@@ -237,8 +260,10 @@
       if (so === 'cena-r') list.sort(function (a, b) { return num(a.c) - num(b.c); });
       if (so === 'cena-o') list.sort(function (a, b) { return num(b.c) - num(a.c); });
       if (so === 'naziv') list.sort(function (a, b) { return a.n.localeCompare(b.n, 'sr'); });
-      grid.innerHTML = list.map(function (p) { return card(p); }).join('');
-      document.getElementById('k-prazno').hidden = list.length > 0;
+      grid.innerHTML = list.map(function (p) { return card(p, '', dzk); }).join('');
+      var pz = document.getElementById('k-prazno'); pz.hidden = list.length > 0;
+      pz.querySelector('span').textContent = base.length ? 'Nema proizvoda za izabrane filtere.' : 'Nema proizvoda za prikaz.';
+      pz.querySelector('button').hidden = !base.length;
       var active = [];
       Object.keys(groups).forEach(function (g) { sel(g).forEach(function (v) { var o = groups[g].filter(function (x) { return x[0] === v; })[0]; var pre = g.charAt(0) === 'a' ? lepo(ATR[+g.slice(1)].g) + ': ' : ''; active.push([g, v, pre + o[1]]); }); });
       if (!isNaN(cmin) || !isNaN(cmax)) active.push(['cena', '', 'Cena: ' + (isNaN(cmin) ? '0' : cmin) + ' – ' + (isNaN(cmax) ? '55.000' : cmax) + ' din.']);
@@ -259,6 +284,7 @@
       else { var i = fform.querySelector('input[name="' + b.dataset.g + '"][value="' + b.dataset.v + '"]'); if (i) i.checked = false; }
       render();
     });
+    document.querySelector('#k-prazno button').addEventListener('click', function () { fform.reset(); render(); });
     document.getElementById('f-reset').addEventListener('click', function () { fform.reset(); render(); });
     var panel = document.getElementById('filteri'), opener = document.querySelector('.f-open');
     function setPanel(o) { panel.classList.toggle('open', o); opener.setAttribute('aria-expanded', String(o)); document.body.style.overflow = o ? 'hidden' : ''; if (o) panel.querySelector('input, button').focus(); else opener.focus(); }
@@ -277,9 +303,9 @@
     if (P) {
       var K0 = window.KAT.filter(function (x) { return x.k === P.k[0]; })[0];
       var gal = document.getElementById('gal'), gn = (window.GAL || {})[pid] || 0, fg = '';
-      for (var gi0 = 0; gi0 <= gn; gi0++) fg += '<figure' + (gi0 ? '' : ' class="pdp-img"') + '><button type="button" aria-label="Uvećaj fotografiju ' + (gi0 + 1) + '"><img src="slike/' + (gi0 ? 'g/' + pid + '-' + gi0 : P.s) + '.webp" alt="' + esc(P.n) + (gi0 ? ', fotografija ' + (gi0 + 1) : '') + '"' + (gi0 > 1 ? ' loading="lazy"' : '') + '></button></figure>';
+      for (var gi0 = 0; gi0 <= gn; gi0++) fg += '<figure' + (gi0 ? '' : ' class="pdp-img' + (BELE.indexOf(pid) > -1 ? ' b' : '') + '"') + '><button type="button" aria-label="Uvećaj fotografiju ' + (gi0 + 1) + '"><img src="slike/' + (gi0 ? 'g/' + pid + '-' + gi0 : P.s) + '.webp" alt="' + esc(P.n) + (gi0 ? ', fotografija ' + (gi0 + 1) : '') + '"' + (gi0 > 1 ? ' loading="lazy"' : '') + '></button></figure>';
       gal.innerHTML = fg;
-      if (pid === '196492') gal.classList.add('slaba');
+      if (pid === '198115') gal.classList.add('crtez');
       pdp.querySelector('.crumbs').innerHTML = '<a href="kategorija.html?k=' + K0.k + '">' + esc(K0.n) + '</a>' + (P.md ? ' / ' + esc(P.md) : '');
       pdp.querySelector('h1').textContent = P.n;
       pdp.querySelector('.price').textContent = P.c ? P.c + ' din.' : 'Cena na upit';
@@ -289,6 +315,19 @@
         ? '<li>Šije se po porudžbini, izrada oko 3 nedelje</li><li>Plaćanje unapred, uplatom na račun</li><li>Besplatna dostava u Srbiji preko 4.000 din.</li>'
         : '<li>Plaćanje pouzećem, kuriru kad paket stigne</li><li>Na stanju, isporuka 2–3 dana</li><li>Besplatna dostava u Srbiji preko 4.000 din.</li>';
       pdp.dataset.d = P.d; pdp.dataset.id = pid;
+      // Samo ono što važi za ovaj proizvod: bez opisa nema reda „Opis“, mere i drugi dezen samo za šivenu odeću,
+      // nega samo za mantile i sakoe (tekst je sa te stranice sadašnjeg sajta)
+      var vel = (P.a || {})['Veličina'] || (P.a || {}).Size || [], odeca = vel.length > 0;
+      var red0 = function (id, ima) { var e = document.getElementById(id); if (e && !ima) e.remove(); };
+      red0('r-opis', P.o); red0('r-mere', odeca && P.k.indexOf('swara-man') < 0); red0('r-nega', P.k[0] === 'sakoi-mantili');
+      if (!odeca || String(vel) === 'Free Size') red0('drugi', false);
+      if (!P.c) {
+        document.getElementById('trust').remove();
+        var zd = dezen(pid);
+        pdp.querySelector('.pdp-actions').innerHTML = '<a class="btn" href="kontakt.html?tema=porudzbina&amp;tkanina=' + encodeURIComponent(P.n) + '">Pitajte za cenu</a>' +
+          (zd ? '<a class="btn btn-ghost" href="kategorija.html?dezen=' + pid + '">Modeli u ovom dezenu</a>' : '');
+        document.getElementById('buybar').remove();
+      }
       var fs = pdp.querySelector('fieldset'), html = '';
       Object.keys(P.a || {}).forEach(function (g, gi) {
         var lg = lepo(g);
@@ -300,18 +339,26 @@
       // Po porudžbini: kupac bira dezen ovde (raspoloživi dezeni sa stranice Tkanine), po vrsti tkanine modela
       if (P.d === 'porudzbina' && window.DEZENI) {
         var VRSTA = { ankara: 'Afrički pamuk', batik: 'Batik', pamuk: 'Češljani i tanki pamuk', lan: 'Lan', svila: 'Svila', viskoza: 'Viskoza' };
-        var MAT = { 'haljine-pamucne': ['ankara', 'batik', 'pamuk'], 'pantalone-pamucne': ['ankara', 'batik', 'pamuk'], suknje: ['ankara', 'batik', 'pamuk'],
-          'haljine-lanene': ['lan'], 'pantalone-lanene': ['lan'], kombinezoni: ['lan'], 'haljine-svilene': ['svila', 'viskoza'], 'pantalone-svilene': ['svila', 'viskoza'] };
-        var gr = MAT[P.k[0]] || ['ankara', 'batik', 'pamuk', 'lan', 'svila', 'viskoza'];
+        var gr = vrsteZa(P);
         html += '<fieldset class="dez"><legend class="leg-row"><span>Dezen</span><b class="dez-iz" id="dez-iz">nije izabran</b></legend>' +
           (gr.length > 1 ? '<div class="dez-tabs" role="tablist">' + gr.map(function (g, i) { return '<button type="button" role="tab" data-g="' + g + '" aria-selected="' + (i ? 'false' : 'true') + '">' + VRSTA[g] + '</button>'; }).join('') + '</div>' : '<p class="dez-vr">' + VRSTA[gr[0]] + '</p>') +
+          '<div class="dez-pre" id="dez-pre"><p>Izaberite uzorak, ovde ga vidite krupno.</p></div>' +
           gr.map(function (g, i) {
-            return '<div class="dez-grid" data-g="' + g + '"' + (i ? ' hidden' : '') + '>' + window.DEZENI.filter(function (z) { return z.g === g; }).map(function (z) {
-              var zn = esc(z.n.charAt(0).toUpperCase() + z.n.slice(1));
+            var svi = window.DEZENI.filter(function (z) { return z.g === g; }).sort(function (a, b) { return malo(a.id) - malo(b.id); });
+            return '<div class="dez-grid" data-g="' + g + '"' + (i ? ' hidden' : '') + '>' + svi.map(function (z) {
+              var zn = esc(velika(z.n));
               return '<label title="' + zn + '"><input type="radio" name="dezen" value="' + zn + '" data-id="' + z.id + '"><img src="slike/dezeni/' + z.id + '.webp" alt="" loading="lazy"><span>' + zn + '</span></label>';
-            }).join('') + '</div>';
+            }).join('') + (svi.length > 8 ? '<button type="button" class="dez-jos">Prikaži sve (' + svi.length + ')</button>' : '') + '</div>';
           }).join('') + '</fieldset>';
-        var ghost = pdp.querySelector('.pdp-actions .btn-ghost'); if (ghost) ghost.remove();
+        red0('drugi', false);
+        // Drugo polje galerije je tkanina: prvo dvanaest uzoraka, posle izbora izabrani dezen krupno
+        gal.classList.add('duo');
+        var moz = window.DEZENI.filter(function (z) { return gr.indexOf(z.g) > -1 && !malo(z.id); });
+        var korak = Math.max(1, Math.floor(moz.length / 12));
+        moz = moz.filter(function (z, i) { return i % korak === 0; }).slice(0, 12);
+        var ft = document.createElement('figure'); ft.className = 'tkan';
+        ft.innerHTML = '<div class="moz">' + moz.map(function (z) { return '<button type="button" data-z="' + z.id + '" aria-label="Izaberi dezen ' + esc(velika(z.n)) + '" style="background-image:url(slike/dezeni/' + z.id + '.webp)"></button>'; }).join('') + '</div><figcaption>Izaberite dezen</figcaption>';
+        gal.insertBefore(ft, gal.children[1] || null);
       }
       fs.outerHTML = html;
       var dz = pdp.querySelector('.dez');
@@ -321,21 +368,28 @@
           Array.prototype.forEach.call(dz.querySelectorAll('.dez-tabs button'), function (b) { b.setAttribute('aria-selected', String(b === t)); });
           Array.prototype.forEach.call(dz.querySelectorAll('.dez-grid'), function (g) { g.hidden = g.dataset.g !== t.dataset.g; });
         });
-        // Izabrani dezen se vidi krupno, kao druga fotografija u galeriji
+        dz.addEventListener('click', function (e) { var b = e.target.closest('.dez-jos'); if (b) { b.parentElement.classList.add('sve'); b.remove(); } });
+        // Izabrani dezen se vidi krupno odmah iznad uzoraka i kao drugo polje galerije
         dz.addEventListener('change', function (e) {
           if (e.target.name !== 'dezen') return;
+          var zid = e.target.dataset.id, zn = esc(e.target.value), m = malo(zid), src = 'slike/' + (m ? 'dezeni/' : 'dezeni-v/') + zid + '.webp';
           var iz = document.getElementById('dez-iz'); iz.textContent = e.target.value; iz.style.color = 'var(--ink)';
-          var st = gal.querySelector('.tkan'); if (st) st.remove();
-          if ((window.DEZ_MALI || []).indexOf(+e.target.dataset.id) < 0) {
-            var f = document.createElement('figure'); f.className = 'tkan';
-            f.innerHTML = '<button type="button" aria-label="Uvećaj dezen"><img src="slike/dezeni-v/' + e.target.dataset.id + '.webp" alt="Tkanina ' + esc(e.target.value) + '"></button><figcaption>Dezen: ' + esc(e.target.value) + '</figcaption>';
-            gal.insertBefore(f, gal.children[1] || null);
-          }
-          brojac();
+          var pr = document.getElementById('dez-pre'); pr.className = 'dez-pre ima' + (m ? ' malo' : ''); pr.innerHTML = '<img src="' + src + '" alt="Tkanina ' + zn + '">';
+          ft.className = 'tkan' + (m ? ' malo' : '');
+          ft.innerHTML = '<button type="button" aria-label="Uvećaj dezen"><img src="' + src + '" alt="Tkanina ' + zn + '"></button><figcaption>Dezen: ' + zn + '</figcaption>';
         });
+        var izaberi = function (zid) {
+          var i = dz.querySelector('input[data-id="' + zid + '"]'); if (!i) return;
+          var g = i.closest('.dez-grid'), tb = dz.querySelector('.dez-tabs button[data-g="' + g.dataset.g + '"]');
+          if (tb) tb.click();
+          if (Array.prototype.indexOf.call(g.children, i.parentElement) > 7) { var js = g.querySelector('.dez-jos'); if (js) js.click(); }
+          i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        ft.addEventListener('click', function (e) { var b = e.target.closest('[data-z]'); if (b) { e.stopPropagation(); izaberi(b.dataset.z); } });
+        if (params.get('dezen')) izaberi(params.get('dezen'));
       }
-      var op = pdp.querySelector('.acc details p');
-      if (P.o) op.textContent = P.o;
+      if (P.o) document.querySelector('#r-opis p').textContent = P.o;
+      else { var pv0 = pdp.querySelector('.acc details'); if (pv0) pv0.open = true; }
       document.title = P.n + ' | Afrička Radionica';
       var rel = window.PROIZVODI.filter(function (x) { return x !== P && x.k.indexOf(P.k[0]) > -1; }).slice(0, 4);
       var sec = document.querySelector('.pdp ~ .sec, .sec');
@@ -351,7 +405,8 @@
   var galE = document.getElementById('gal'), galN = document.getElementById('gal-n');
   function brojac() {
     if (!galE || !galN) return;
-    var n = galE.children.length, i = Math.round(galE.scrollLeft / Math.max(galE.clientWidth, 1)) + 1;
+    var n = galE.children.length, i = Math.round(galE.scrollLeft / Math.max(galE.children[0].offsetWidth, 1)) + 1;
+    if (galE.classList.contains('duo')) { galN.textContent = n > 2 ? 'Prevucite za još fotografija' : ''; return; }
     galN.textContent = n > 1 ? Math.min(i, n) + ' / ' + n + ', prevucite za još fotografija' : '';
   }
   if (galE) {
@@ -359,7 +414,7 @@
     galE.addEventListener('scroll', brojac, { passive: true });
     var lup = document.getElementById('lup'), li = lup.querySelector('img'), lk = 0;
     var lset = function (i) { var im = galE.querySelectorAll('img'); lk = (i + im.length) % im.length; li.className = ''; li.src = im[lk].getAttribute('src'); li.alt = im[lk].alt; lup.querySelector('p span').style.visibility = im.length > 1 ? '' : 'hidden'; };
-    galE.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; lset(Array.prototype.indexOf.call(galE.children, b.parentElement)); lup.showModal(); });
+    galE.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var bi = b.querySelector('img'); if (!bi) return; lset(Array.prototype.indexOf.call(galE.querySelectorAll('img'), bi)); lup.showModal(); });
     lup.addEventListener('click', function (e) { var b = e.target.closest('[data-l]'); if (b) { if (b.dataset.l === '0') lup.close(); else lset(lk + (+b.dataset.l)); } else if (e.target === li) li.classList.toggle('x2'); });
     lup.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') lset(lk + 1); if (e.key === 'ArrowLeft') lset(lk - 1); });
   }
@@ -370,6 +425,10 @@
   function updBag() { var n = readCart().length; Array.prototype.forEach.call(document.querySelectorAll('.bag-n'), function (b) { b.textContent = n; }); var bg = document.querySelector('.bag'); if (bg) bg.setAttribute('aria-label', 'Korpa, ' + n + ' artikala'); }
   updBag();
 
+  function redKorpe(x, i) {
+    return '<li><span class="ci"><img src="' + x.img + '" alt="">' + (x.dz ? '<img class="cs" src="slike/dezeni/' + x.dz + '.webp" alt="">' : '') + '</span><div><h3>' + esc(x.n) + '</h3><p>' + esc(x.iz || '') + '</p><p>' + (x.d === 'porudzbina' ? 'Po porudžbini, oko 3 nedelje' : 'Na stanju, 2–3 dana') + '</p><button type="button" class="rm" data-i="' + i + '">Ukloni</button></div><b>' + x.c + '</b></li>';
+  }
+
   // Korpa sa strane: otvara se posle dodavanja i na klik „Korpa“
   var fio = document.createElement('dialog'); fio.className = 'fio'; fio.setAttribute('aria-labelledby', 'fio-n');
   fio.innerHTML = '<div class="fio-h"><h2 id="fio-n">Korpa</h2><button type="button" class="tab-btn" data-x>Zatvori</button></div><div class="fio-l"></div><div class="fio-f"><div class="cart-sum" style="margin:0 0 8px"></div><a class="btn" href="korpa.html">Poruči</a><button type="button" class="btn btn-ghost" data-x>Nastavi kupovinu</button></div>';
@@ -378,8 +437,8 @@
     var c = readCart(), u = 0;
     fio.querySelector('.fio-l').innerHTML = c.length ? '<ul class="cart-items">' + c.map(function (x, i) {
       u += parseFloat(String(x.c).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
-      return '<li><img src="' + x.img + '" alt=""><div><h3>' + esc(x.n) + '</h3><p>' + esc(x.iz || '') + '</p><p>' + (x.d === 'porudzbina' ? 'Po porudžbini, oko 3 nedelje' : 'Na stanju, 2–3 dana') + '</p><button type="button" class="rm" data-i="' + i + '">Ukloni</button></div><b>' + x.c + '</b></li>';
-    }).join('') + '</ul>' : '<p class="empty">Korpa je prazna.</p>';
+      return redKorpe(x, i);
+    }).join('') + '</ul>' : '<p class="empty">Korpa je prazna.</p><p><a href="kategorija.html?k=haljine">Haljine</a></p><p><a href="kategorija.html?k=poslednji-komadi">Poslednji komadi</a></p>';
     fio.querySelector('.cart-sum').innerHTML = c.length ? '<div><span>Dostava</span><span>' + (u >= 4000 ? 'besplatna' : 'po ceni kurirske službe') + '</span></div><div class="tot"><span>Ukupno</span><span>' + String(Math.round(u)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' din.</span></div>' : '';
     fio.querySelector('a.btn').hidden = !c.length;
   }
@@ -398,24 +457,43 @@
   });
   if (dlg) dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
 
+  // Šta još nije izabrano: poruka stoji uz samu grupu, a dugme na telefonu kaže šta fali
+  var grupe = function () { return Array.prototype.slice.call(document.querySelectorAll('.pdp fieldset')); };
+  var AKUZ = { 'Veličina': 'veličinu', 'Dužina': 'dužinu', 'Boja': 'boju', 'Dezen': 'dezen', 'Gramaža': 'gramažu' };
+  var treba = function (f) { var w = f.querySelector('legend span').textContent.split(' '); return AKUZ[w[0]] ? 'Izaberite ' + [AKUZ[w[0]]].concat(w.slice(1)).join(' ') : 'Izaberite: ' + w.join(' ').toLowerCase(); };
+  function oznaci(f, fali) {
+    var e = f.querySelector('.err'), i = grupe().indexOf(f);
+    if (!e) { e = document.createElement('p'); e.className = 'err'; e.id = 'e-g' + i; f.querySelector('legend').after(e); Array.prototype.forEach.call(f.querySelectorAll('input'), function (x) { x.setAttribute('aria-describedby', e.id); }); }
+    f.classList.toggle('fali', fali); e.textContent = fali ? treba(f) + '.' : '';
+  }
+  function dugme() {
+    var b = document.getElementById('bb-add'); if (!b) return;
+    var f = grupe().filter(function (x) { return !x.querySelector('input:checked'); })[0];
+    b.textContent = f ? treba(f).split(' ').slice(0, 2).join(' ').replace(/:$/, '') : 'Dodaj u korpu';
+  }
+  document.addEventListener('change', function (e) { var f = e.target.closest && e.target.closest('.pdp fieldset'); if (f) { if (f.classList.contains('fali')) oznaci(f, false); dugme(); } });
+  dugme();
+
   var add = document.getElementById('add');
   if (add) add.addEventListener('click', function () {
-    var msg = document.getElementById('added');
-    msg.hidden = false;
-    var izbor = [], fali = [];
-    Array.prototype.forEach.call(document.querySelectorAll('.pdp fieldset'), function (f) {
-      var c = f.querySelector('input:checked'), n = f.querySelector('legend span') ? f.querySelector('legend span').textContent : f.querySelector('legend').textContent;
-      if (c) izbor.push(n + ': ' + c.value); else fali.push(n.toLowerCase());
+    var izbor = [], prvi = null;
+    grupe().forEach(function (f) {
+      var c = f.querySelector('input:checked'), n = f.querySelector('legend span').textContent;
+      oznaci(f, !c);
+      if (c) izbor.push(n + ': ' + c.value); else prvi = prvi || f;
     });
-    if (fali.length) { var prvi = document.querySelector('.pdp fieldset:not(:has(input:checked))'); if (prvi) prvi.scrollIntoView({ behavior: 'smooth', block: 'center' }); msg.textContent = 'Prvo izaberite: ' + fali.join(', ').replace(/, ([^,]*)$/, ' i $1') + '.'; msg.className = 'added warn'; return; }
+    if (prvi) {
+      prvi.scrollIntoView({ behavior: 'smooth', block: innerHeight < prvi.offsetHeight + 200 ? 'start' : 'center' });
+      prvi.querySelector('input').focus({ preventScroll: true });
+      return;
+    }
     var pd = document.querySelector('.pdp');
     var img = pd.querySelector('.pdp-img img').getAttribute('src');
     var cn = pd.querySelector('.price').textContent;
     var c = readCart();
-    c.push({ n: pd.querySelector('h1').textContent, c: cn, img: img, iz: izbor.join(', '), d: pd.dataset.d || 'stanje' });
+    c.push({ n: pd.querySelector('h1').textContent, c: cn, img: img, iz: izbor.join(', '), d: pd.dataset.d || 'stanje', dz: (pd.querySelector('.dez input:checked') || { dataset: {} }).dataset.id });
     saveCart(c);
-    msg.className = 'added';
-    msg.hidden = true; drawFio(); fio.showModal();
+    drawFio(); fio.showModal();
   });
 
   // Telefon: dugme za kupovinu ostaje pri ruci dok glavno dugme nije na ekranu
@@ -431,21 +509,15 @@
   if (cItems) {
     var cnum = function (t) { return parseFloat(String(t).replace(/[^\d,]/g, '').replace(',', '.')) || 0; };
     var fmt = function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' din.'; };
-    var primer = false;
     var drawCart = function () {
       var c = readCart();
-      if (!c.length && !primer && window.PROIZVODI) {
-        var ex = window.PROIZVODI.filter(function (p) { return p.s === 'p/196414'; })[0] || window.PROIZVODI[0];
-        c = [{ n: ex.n, c: ex.c + ' din.', img: 'slike/' + ex.s + '.webp', iz: 'Veličina: S/M', d: ex.d, primer: true }];
-        document.getElementById('c-primer').hidden = false;
-      } else document.getElementById('c-primer').hidden = true;
-      cItems.innerHTML = c.map(function (x, i) {
-        return '<li><img src="' + x.img + '" alt=""><div><h3>' + x.n + '</h3><p>' + (x.iz || '') + '</p><p>' + (x.d === 'porudzbina' ? 'Po porudžbini, oko 3 nedelje' : 'Na stanju, 2–3 dana') + '</p><button type="button" class="rm" data-i="' + i + '"' + (x.primer ? ' data-primer="1"' : '') + '>Ukloni</button></div><b>' + x.c + '</b></li>';
-      }).join('');
+      cItems.innerHTML = c.map(redKorpe).join('');
       var sum = c.reduce(function (a, x) { return a + cnum(x.c); }, 0);
       document.getElementById('c-sum').innerHTML = c.length ? '<div><span>Proizvodi</span><span>' + fmt(sum) + '</span></div><div><span>Dostava</span><span>' + (sum >= 4000 ? 'besplatna' : 'po ceni kurirske službe') + '</span></div><div class="tot"><span>Ukupno</span><span>' + fmt(sum) + '</span></div>' : '';
       document.getElementById('c-prazno').hidden = c.length > 0;
       document.getElementById('c-form').hidden = c.length === 0;
+      document.getElementById('c-naslov').hidden = c.length === 0;
+      document.getElementById('c-uvod').hidden = c.length === 0;
       // Pravilo (korisnik 18.11.2026): sve na stanju, isporuka 2–3 dana → može pouzeće (ili račun, kartica);
       // u svakom drugom slučaju samo uplata na račun unapred.
       var svePoStanju = c.every(function (x) { return x.d !== 'porudzbina'; });
@@ -464,7 +536,6 @@
     drawCart();
     cItems.addEventListener('click', function (e) {
       var b = e.target.closest('.rm'); if (!b) return;
-      if (b.dataset.primer) { primer = true; cItems.innerHTML = ''; document.getElementById('c-primer').hidden = true; document.getElementById('c-sum').innerHTML = ''; document.getElementById('c-prazno').hidden = false; document.getElementById('c-form').hidden = true; return; }
       var c = readCart(); c.splice(+b.dataset.i, 1); saveCart(c); drawCart();
     });
     var cf = document.getElementById('c-form');
@@ -510,6 +581,8 @@
     var t = new URLSearchParams(location.search).get('tema');
     if (t && form.tema.querySelector('option[value="' + t + '"]')) form.tema.value = t;
     if (location.hash === '#po-meri') form.tema.value = 'po-meri';
+    var tk = new URLSearchParams(location.search).get('tkanina');
+    if (tk) form.poruka.value = 'Zanima me cena tkanine „' + tk + '“.';
   } catch (e) {}
   form.addEventListener('submit', function (e) {
     e.preventDefault();
